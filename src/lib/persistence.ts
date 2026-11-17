@@ -7,7 +7,9 @@ type Fetcher=typeof fetch;
 export class PersistenceError extends Error {constructor(message:string,public conflict=false){super(message)}}
 async function request(fetcher:Fetcher,method:string,body?:unknown):Promise<Workspace|null>{
  const response=await fetcher('/api/study',{method,headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined});
- const data=await response.json();
+ let data;
+ try{data=await response.json()}catch{throw new PersistenceError('The study API is unavailable. Stop the running server with Ctrl+C, run npm run dev again, then retry loading.');}
+ if(response.status===404||(response.status===502&&String(data.error).includes('dist/api/study')))throw new PersistenceError('An older e-study server is running. Stop it with Ctrl+C, run npm run dev again, then retry loading. Your browser data is unchanged.');
  if(!response.ok)throw new PersistenceError(data.error||'The server could not save study data.',response.status===409);
  return data.workspace;
 }

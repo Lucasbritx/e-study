@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=.env server.mjs --dev",
+    "dev": "node --watch --watch-preserve-output --env-file-if-exists=.env server.mjs --dev",
     "build": "tsc --noEmit && vite build",
     "start": "node --env-file-if-exists=.env server.mjs",
     "typecheck": "tsc --noEmit",

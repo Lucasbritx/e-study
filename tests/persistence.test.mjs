@@ -31,3 +31,8 @@ test('a transient save failure can retry the latest state with its original revi
  let fail=true;const revisions=[],client=new WorkspaceClient(2,async(_,options)=>{revisions.push(JSON.parse(options.body).revision);if(fail)throw Error('Network down');return response({state:createSeed(),revision:3})});
  await assert.rejects(client.save(createSeed()),/Network down/);fail=false;await client.retry(createSeed());assert.deepEqual(revisions,[2,2]);
 });
+test('an old static server produces restart instructions and leaves browser records untouched',async()=>{
+ const raw=JSON.stringify(createSeed()),local=storage(raw);
+ await assert.rejects(loadWorkspace(local,async()=>({ok:false,status:502,json:async()=>({error:"ENOENT: open '/project/dist/api/study'"})})),/older e-study server.*Ctrl\+C/);
+ assert.equal(local.getItem(STORAGE_KEY),raw);assert.equal(local.getItem(MIGRATION_BACKUP_KEY),null);
+});

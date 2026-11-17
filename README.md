@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:3000**. The Node server runs Vite in middleware mode, so the UI, hot reload, and `/api/*` endpoints share one origin and port. On the first load after this upgrade, use the same browser profile and origin as before (`localhost:3000`, not `127.0.0.1:3000`) so your old records can be migrated into SQLite.
+Open **http://localhost:3000**. Development watches backend modules and restarts Node when they change. The Node server runs Vite in middleware mode, so the UI, hot reload, and `/api/*` endpoints share one origin and port. On the first load after this upgrade, use the same browser profile and origin as before (`localhost:3000`, not `127.0.0.1:3000`) so your old records can be migrated into SQLite.
 
 ## Production build
 
@@ -107,3 +107,5 @@ npm run build
 ```
 
 Tests cover SQLite reopen persistence, study API writes/validation/conflicts, idempotent browser migration, queued saves and recovery, React backlog and reading workflows, legacy data, study logic, calendar export, and CLI input/error handling. React interactions run in jsdom; they do not verify visual browser layout. Live browser preview was previously blocked by the execution environment's port-binding restrictions, and live Codex generation is not verified.
+
+If loading reports that an older e-study server is running, stop the old process in its terminal with Ctrl+C, run `npm run dev` again, and click Retry loading. Browser refresh alone does not reload an older Node process.
