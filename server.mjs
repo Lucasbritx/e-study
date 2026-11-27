@@ -45,7 +45,8 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
  const server=http.createServer((req,res)=>handler(req,res));
  if(dev)vite=await (await import('vite')).createServer({server:{middlewareMode:true,hmr:{server}},appType:'spa'});
  const handler=createHandler({database,middleware:vite?.middlewares});
- const shutdown=async()=>{await vite?.close();server.close(()=>{database.close()});};
+ let shuttingDown=false;
+ const shutdown=async()=>{if(shuttingDown)return;shuttingDown=true;await vite?.close();server.close(()=>{database.close()});};
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>void shutdown());
  server.on('error',async error=>{console.error(`Unable to start e-study: ${error.code}. Try another PORT or run the server in your local terminal.`);await vite?.close();database.close();process.exitCode=1;});
  server.listen(process.env.PORT||3000,'127.0.0.1',()=>console.log(`e-study ready at http://localhost:${process.env.PORT||3000}`));

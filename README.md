@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:3000**. Development watches backend modules and restarts Node when they change. The Node server runs Vite in middleware mode, so the UI, hot reload, and `/api/*` endpoints share one origin and port. On the first load after this upgrade, use the same browser profile and origin as before (`localhost:3000`, not `127.0.0.1:3000`) so your old records can be migrated into SQLite.
+Open **http://localhost:3000**. Development uses a small polling supervisor (`scripts/dev.mjs`) that explicitly watches `server.mjs`, `database.mjs`, `codex.mjs`, `vite.config.mjs`, and `.env`, restarting Node when they change. Frontend changes use Vite hot reload; SQLite writes and Vite temporary files do not restart Node. The Node server runs Vite in middleware mode, so the UI, hot reload, and `/api/*` endpoints share one origin and port. On the first load after this upgrade, use the same browser profile and origin as before (`localhost:3000`, not `127.0.0.1:3000`) so your old records can be migrated into SQLite.
 
 ## Production build
 
