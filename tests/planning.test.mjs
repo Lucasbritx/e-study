@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validatePlanInput,parseGoalPlan,planPrompt} from '../planning.mjs';
+import {applyGoalDraft} from '../src/lib/study.ts';
+import {createSeed} from '../src/lib/seed.ts';
+const input={goal:'System design',level:'React developer',outcome:'Explain caching trade-offs',weeklyHours:3};
+const proposal={title:'Understand caching',description:'Learn cache trade-offs.',rationale:'Learn, apply, recall.',resourceSuggestions:['Look for a cache invalidation primer'],tasks:[{title:'Explain caching',description:'Explain cache hits and misses in your own words.',estimatedMinutes:30,resourceId:'r3'}]};
+const goal={id:'g',title:'Caching',description:'Learn caching',status:'backlog',priority:'normal',subject:'design',resource:'r3',due:'2027-01-15'};
+const task={...goal,id:'t',goal:'g',title:'Practice',due:'2027-01-10',estimatedMinutes:30};
+test('goal intake rejects missing learning context and unrealistic weekly hours',()=>{assert.deepEqual(validatePlanInput(input),input);for(const invalid of [{...input,level:''},{...input,goal:'x'.repeat(151)},{...input,weeklyHours:0}])assert.throws(()=>validatePlanInput(invalid),error=>error.status===400)});
+test('structured proposal parser rejects invented resource IDs and invalid task estimates',()=>{const state=createSeed();assert.deepEqual(parseGoalPlan(JSON.stringify(proposal),state),proposal);assert.throws(()=>parseGoalPlan('not json',state),error=>error.status===502);for(const task of [{...proposal.tasks[0],resourceId:'made-up'},{...proposal.tasks[0],estimatedMinutes:-1}])assert.throws(()=>parseGoalPlan(JSON.stringify({...proposal,tasks:[task]}),state));assert.throws(()=>parseGoalPlan(JSON.stringify({...proposal,tasks:[]}),state))});
+test('planning prompt supplies only library metadata and makes approval requirements explicit',()=>{const state=createSeed();state.resources[0].notes=[{chapter:1,text:'Private chapter note'}];const prompt=planPrompt(input,state);assert.match(prompt,/"id":"r3"/);assert.match(prompt,/user will edit and approve/i);assert.doesNotMatch(prompt,/Private chapter note/)});
+test('approved goal and tasks are added atomically without scheduling sessions',()=>{const state=createSeed(),next=applyGoalDraft(state,goal,[task]);assert.equal(next.goals[0].id,'g');assert.equal(next.tasks[0].goal,'g');assert.equal(next.tasks[0].estimatedMinutes,30);assert.equal(state.goals.length,0);assert.equal(next.sessions,state.sessions)});
+test('empty selection, duplicate approval and late task deadlines cannot partially save a proposal',()=>{const state=createSeed();assert.throws(()=>applyGoalDraft(state,goal,[]));assert.throws(()=>applyGoalDraft(state,goal,[{...task,due:'2027-02-01'}]),/deadline/);assert.equal(state.goals.length,0);const next=applyGoalDraft(state,goal,[task]);assert.throws(()=>applyGoalDraft(next,goal,[task]),/already/)});

@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:3000**. Development uses a small polling supervisor (`scripts/dev.mjs`) that explicitly watches `server.mjs`, `database.mjs`, `codex.mjs`, `vite.config.mjs`, and `.env`, restarting Node when they change. Frontend changes use Vite hot reload; SQLite writes and Vite temporary files do not restart Node. The Node server runs Vite in middleware mode, so the UI, hot reload, and `/api/*` endpoints share one origin and port. On the first load after this upgrade, use the same browser profile and origin as before (`localhost:3000`, not `127.0.0.1:3000`) so your old records can be migrated into SQLite.
+Open **http://localhost:3000**. Development uses a small polling supervisor (`scripts/dev.mjs`) that explicitly watches `server.mjs`, `database.mjs`, `codex.mjs`, `planning.mjs`, `vite.config.mjs`, and `.env`, restarting Node when they change. Frontend changes use Vite hot reload; SQLite writes and Vite temporary files do not restart Node. The Node server runs Vite in middleware mode, so the UI, hot reload, and `/api/*` endpoints share one origin and port. On the first load after this upgrade, use the same browser profile and origin as before (`localhost:3000`, not `127.0.0.1:3000`) so your old records can be migrated into SQLite.
 
 ## Production build
 
@@ -39,6 +39,7 @@ src/
 server.mjs                 Node HTTP server, study API, and Vite integration
 database.mjs               SQLite storage, validation, and revision checks
 codex.mjs                  Server-only Codex CLI adapter
+planning.mjs               Structured goal-plan schema, prompt, and validation
 vite.config.mjs            React plugin and production build settings
 ```
 
@@ -109,3 +110,11 @@ npm run build
 Tests cover SQLite reopen persistence, study API writes/validation/conflicts, idempotent browser migration, queued saves and recovery, React backlog and reading workflows, legacy data, study logic, calendar export, and CLI input/error handling. React interactions run in jsdom; they do not verify visual browser layout. Live browser preview was previously blocked by the execution environment's port-binding restrictions, and live Codex generation is not verified.
 
 If loading reports that an older e-study server is running, stop the old process in its terminal with Ctrl+C, run `npm run dev` again, and click Retry loading. Browser refresh alone does not reload an older Node process.
+
+## AI goal breakdown
+
+Open **Study backlog → Break down a goal with AI**. Describe your goal, current level, desired outcome, and weekly study hours. Codex returns a structured proposal with task estimates and optional links to resources already in your library. Edit the goal/tasks, select which tasks to include, and optionally set due dates before choosing **Add selected tasks to backlog**. Generation never writes to SQLite or schedules sessions; approval creates the goal and tasks together. Closing the dialog discards the unsaved proposal.
+
+Live Codex generation still needs verification from the normal local terminal: the agent environment blocked CLI file access during its connectivity check. Classified CLI errors now distinguish local permissions, connectivity, and usage limits without returning raw account diagnostics.
+
+See [ROADMAP.md](ROADMAP.md) for the next milestones, including newsletters and relevant YouTube videos from channels you explicitly choose, a relevance inbox, approval before creating tasks, and source-linked reading/watch reviews. These content-import features are planned, not implemented yet.

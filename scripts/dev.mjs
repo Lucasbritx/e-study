@@ -3,7 +3,7 @@ import {watchFile,unwatchFile} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-export const WATCHED_FILES=['server.mjs','database.mjs','codex.mjs','vite.config.mjs','.env'];
+export const WATCHED_FILES=['server.mjs','database.mjs','codex.mjs','planning.mjs','vite.config.mjs','.env'];
 
 // Poll only explicit source files. Vite imports and deletes generated config
 // modules, so following Node's entire import graph causes a restart loop.

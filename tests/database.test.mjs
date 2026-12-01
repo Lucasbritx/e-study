@@ -52,3 +52,22 @@ test('study API rejects foreign hosts and cross-origin writes before touching th
   assert.equal(db.read(),null);
  }finally{db.close()}
 });
+
+test('goal-plan API returns a proposal without saving and rejects invalid AI output',async()=>{
+ const db=openStudyDatabase(':memory:');const state=createSeed();db.initialize(state);let calls=0;
+ const proposal={title:'System design',description:'Practice design',rationale:'Build on current skills',resourceSuggestions:[],tasks:[{title:'Explain caching',description:'Describe a cache hit and miss',estimatedMinutes:30,resourceId:'r3'}]};
+ const handler=createHandler({database:db,coach:async(prompt,options)=>{calls++;assert.ok(options.schema);assert.match(prompt,/Existing library/);return JSON.stringify(proposal)}});
+ try{
+  const body={goal:'Design systems',level:'Senior frontend',outcome:'Explain trade-offs',weeklyHours:3};
+  const result=await call(handler,{url:'/api/goal-plan',method:'POST',body});assert.equal(result.status,200);assert.equal(result.data.proposal.tasks[0].resourceId,'r3');assert.deepEqual(db.read().state,state);assert.equal(db.read().revision,1);
+  assert.equal((await call(handler,{url:'/api/goal-plan',method:'POST',body:{...body,level:''}})).status,400);assert.equal(calls,1);
+  const invalid=createHandler({database:db,coach:async()=>'{broken'});assert.equal((await call(invalid,{url:'/api/goal-plan',method:'POST',body})).status,502);
+ }finally{db.close()}
+});
+test('coaching and goal generation share a busy guard',async()=>{
+ const db=openStudyDatabase(':memory:');let release;const pending=new Promise(resolve=>{release=resolve});const handler=createHandler({database:db,coach:async()=>{await pending;return 'Tutor response'}});
+ try{
+  const first=call(handler,{url:'/api/guide',method:'POST',body:{prompt:'Explain recall'}});await new Promise(resolve=>setImmediate(resolve));
+  const second=await call(handler,{url:'/api/goal-plan',method:'POST',body:{goal:'Recall',level:'Beginner',outcome:'Remember what I read',weeklyHours:2}});assert.equal(second.status,429);release();assert.equal((await first).status,200);
+ }finally{release();db.close()}
+});

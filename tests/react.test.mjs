@@ -10,9 +10,12 @@ Object.defineProperty(globalThis,'navigator',{value:dom.window.navigator,configu
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true};
 dom.window.HTMLDialogElement.prototype.close=function(){this.open=false};
-let workspace=null,saveError=false;
+let workspace=null,saveError=false,aiConnected=false,planRequests=0,realHandler=null;
+const planFixture={title:"Learn caching",description:"Understand caching trade-offs",rationale:"Learn then practice",resourceSuggestions:["Find a cache invalidation primer"],tasks:[{title:"Explain caching",description:"Explain hits and misses",estimatedMinutes:30,resourceId:"r3"},{title:"Practice cache invalidation",description:"Work through an example",estimatedMinutes:45,resourceId:""}]};
 globalThis.fetch=async(url,options={})=>{
- if(url!=='/api/study')return {ok:true,json:async()=>({ai:false})};
+ if(realHandler)return callRealHandler(realHandler,url,options);
+ if(url==='/api/goal-plan'){planRequests++;return {ok:true,json:async()=>({proposal:structuredClone(planFixture)})};}
+ if(url!=='/api/study')return {ok:true,json:async()=>({ai:aiConnected})};
  if(options.method==='POST'&&!workspace)workspace={state:JSON.parse(options.body).state,revision:1};
  if(options.method==='PUT'&&saveError)return {ok:false,status:503,json:async()=>({error:'Database unavailable'})};
  if(options.method==='PUT')workspace={state:JSON.parse(options.body).state,revision:workspace.revision+1};
@@ -25,7 +28,7 @@ const click=async element=>{assert.ok(element,'Expected an interactive element')
 const button=(text,scope=document)=>[...scope.querySelectorAll('button')].find(b=>b.textContent.trim()===text||(b.closest('nav')&&b.textContent.trim().endsWith(text)));
 const submit=async form=>{assert.ok(form,'Expected a form');await act(async()=>form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true})))};
 const input=(name,value)=>{const field=document.querySelector(`[name="${name}"]`);assert.ok(field,`Expected ${name} input`);field.value=value;};
-async function mount(seed=createSeed()){workspace=null;saveError=false;localStorage.clear();localStorage.setItem(STORAGE_KEY,JSON.stringify(seed));const root=createRoot(document.getElementById('root'));await act(async()=>root.render(React.createElement(React.StrictMode,null,React.createElement(StudyProvider,null,React.createElement(App)))));return root}
+async function mount(seed=createSeed(),{ai=false}={}){workspace=null;saveError=false;aiConnected=ai;planRequests=0;localStorage.clear();localStorage.setItem(STORAGE_KEY,JSON.stringify(seed));const root=createRoot(document.getElementById('root'));await act(async()=>root.render(React.createElement(React.StrictMode,null,React.createElement(StudyProvider,null,React.createElement(App)))));return root}
 async function unmount(root){await act(async()=>root.unmount())}
 test('React backlog creates, edits, schedules and deletes nested tasks without losing sessions',async()=>{
  const root=await mount();try{
@@ -74,4 +77,45 @@ test('failed saves show an error, retain the browser copy, and can retry',async(
   saveError=false;await click(button('Retry save'));
   assert.equal(workspace.state.sessions[0].done,true);assert.equal(document.querySelector('[role="alert"]'),null);
  }finally{await unmount(root)}
+});
+
+async function setControlled(element,value){assert.ok(element);await act(async()=>{const proto=element.tagName==='TEXTAREA'?dom.window.HTMLTextAreaElement.prototype:dom.window.HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(element,value);element.dispatchEvent(new Event('input',{bubbles:true}))})}
+test('AI proposal is editable and only selected tasks enter the saved backlog after approval',async()=>{
+ const root=await mount(createSeed(),{ai:true});try{
+  await click(button('Study backlog'));await click(button('✧ Break down a goal with AI'));
+  await setControlled(document.querySelector('[name="learningGoal"]'),'Learn caching');await setControlled(document.querySelector('[name="currentLevel"]'),'Senior frontend developer');await setControlled(document.querySelector('[name="desiredOutcome"]'),'Explain caching trade-offs');
+  await submit(document.querySelector('dialog form'));assert.equal(planRequests,1);assert.equal(workspace.state.goals.length,0);assert.match(document.body.textContent,/Unsaved proposal/);
+  await setControlled(document.querySelector('[name="proposalTitle"]'),'Practical caching');
+  await click(document.querySelectorAll('dialog input[type="checkbox"]')[1]);
+  await submit(document.querySelector('dialog form'));assert.equal(workspace.state.goals[0].title,'Practical caching');assert.equal(workspace.state.tasks.length,1);assert.equal(workspace.state.tasks[0].estimatedMinutes,30);assert.equal(workspace.state.tasks[0].resource,'r3');assert.equal(workspace.state.sessions.length,3);
+  await click(button('Schedule'));assert.equal(document.querySelector('[name="duration"]').value,'30');
+ }finally{await unmount(root)}
+});
+test('discarding an AI proposal leaves the persisted workspace unchanged',async()=>{
+ const root=await mount(createSeed(),{ai:true});try{await click(button('Study backlog'));await click(button('✧ Break down a goal with AI'));await setControlled(document.querySelector('[name="learningGoal"]'),'TypeScript');await setControlled(document.querySelector('[name="currentLevel"]'),'Intermediate');await setControlled(document.querySelector('[name="desiredOutcome"]'),'Build safer APIs');await submit(document.querySelector('dialog form'));await click(document.querySelector('dialog [aria-label="Close dialog"]'));assert.equal(workspace.state.goals.length,0);assert.equal(workspace.state.tasks.length,0)}finally{await unmount(root)}
+});
+
+async function callRealHandler(handler,url,options){
+ const {Readable}=await import('node:stream');
+ return new Promise((resolve,reject)=>{
+  const req=Readable.from(options.body?[options.body]:[]);Object.assign(req,{method:options.method||'GET',url,headers:{host:'localhost:3000'}});
+  const response={statusCode:200,setHeader(){},writeHead(status){this.statusCode=status},end(body){const data=JSON.parse(body);resolve({ok:this.statusCode<400,status:this.statusCode,json:async()=>data})}};
+  handler(req,response).catch(reject);
+ });
+}
+async function waitForUI(check){for(let i=0;i<100;i++){if(check())return;await act(async()=>new Promise(resolve=>setTimeout(resolve,5)))}assert.fail(document.body.textContent)}
+test('full React study flow persists through the real study API and a SQLite reopen',async()=>{
+ const {openStudyDatabase}=await import('../database.mjs'),{createHandler}=await import('../server.mjs');
+ const {mkdtemp,rm}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
+ const directory=await mkdtemp(join(tmpdir(),'e-study-flow-')),filename=join(directory,'study.sqlite');let db=openStudyDatabase(filename),root;
+ const useDatabase=()=>{realHandler=createHandler({database:db,status:async()=>({ai:false})})};useDatabase();
+ try{
+  root=await mount();await waitForUI(()=>button('Study backlog'));await click(button('Study backlog'));await click(button('＋ Add learning goal'));input('title','Understand TypeScript');await submit(document.querySelector('dialog form'));
+  await click(button('＋ Task'));input('title','Read and recall narrowing');input('resource','r1');await submit(document.querySelector('dialog form'));
+  await click(button('Schedule'));await submit(document.querySelector('dialog form'));await click(button('Overview'));await click(document.querySelector('[aria-label="Complete Read and recall narrowing"]'));
+  await click(button('Books & courses'));await click(button('✧ Chapter review'));await setControlled(document.querySelector('dialog textarea'),'Narrow unions by checking their discriminant.');await submit(document.querySelector('dialog form'));await setControlled([...document.querySelectorAll('dialog textarea')].at(-1),'Check the kind property to select the correct union member.');await submit([...document.querySelectorAll('dialog form')].at(-1));
+  await waitForUI(()=>document.querySelector('.persistence-status')?.textContent==='Saved to SQLite');const before=db.read().state;assert.equal(before.goals.length,1);assert.equal(before.tasks.length,1);assert.ok(before.sessions.find(s=>s.task===before.tasks[0].id).done);assert.equal(before.reviews.length,1);assert.match(before.sessions.at(-1).title,/Recall chapter/);
+  await unmount(root);root=null;db.close();db=openStudyDatabase(filename);useDatabase();localStorage.clear();
+  root=createRoot(document.getElementById('root'));await act(async()=>root.render(React.createElement(StudyProvider,null,React.createElement(App))));await waitForUI(()=>button('Study backlog'));await click(button('Study backlog'));assert.match(document.body.textContent,/Understand TypeScript/);assert.match(document.body.textContent,/Read and recall narrowing/);assert.deepEqual(db.read().state,before);
+ }finally{if(root)await unmount(root);realHandler=null;db.close();await rm(directory,{recursive:true,force:true})}
 });

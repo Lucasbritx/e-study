@@ -21,7 +21,7 @@ test('dev watcher ignores Vite temporary files, SQLite writes and frontend chang
   assert.equal(pkg.scripts.dev,'node scripts/dev.mjs');
   const args=[new URL('../scripts/dev.mjs',import.meta.url).pathname];
   await mkdir(join(directory,'data'));await mkdir(join(directory,'src'));
-  for(const name of ['database.mjs','codex.mjs','vite.config.mjs'])await writeFile(join(directory,name),'export const value=1;\n');
+  for(const name of ['database.mjs','codex.mjs','planning.mjs','vite.config.mjs'])await writeFile(join(directory,name),'export const value=1;\n');
   await writeFile(join(directory,'.env'),'PORT=3000\n');
   // Mirror Vite's import-then-unlink config behavior without starting an HTTP server.
   await writeFile(join(directory,'server.mjs'),`import './database.mjs';

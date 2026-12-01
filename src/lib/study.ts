@@ -42,3 +42,21 @@ export function calendarText(state:StudyState,now=new Date()):string {
  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//e-study//Study Planner//EN\r\n${events.join('\r\n')}\r\nEND:VCALENDAR\r\n`;
 }
 export function exportCalendar(state:StudyState){const url=URL.createObjectURL(new Blob([calendarText(state)],{type:'text/calendar'}));const a=document.createElement('a');a.href=url;a.download='e-study-calendar.ics';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+
+export function applyGoalDraft(state:StudyState,goal:Goal,tasks:Task[]):StudyState {
+ if(!tasks.length||tasks.length>12)throw Error('Select between 1 and 12 tasks.');
+ if(state.goals.some(g=>g.id===goal.id))throw Error('This proposal has already been added.');
+ for(const item of [goal,...tasks]){
+  if(item.title.length>150||item.description.length>6000)throw Error('Shorten the title or description.');
+  if(item.resource&&!state.resources.some(r=>r.id===item.resource))throw Error('Choose a resource that is still in your library.');
+  if(item.subject&&!state.subjects.some(s=>s.id===item.subject))throw Error('Choose an existing subject.');
+ }
+ let next=upsertItem(state,'goal',goal);
+ for(const task of tasks){
+  if(task.goal!==goal.id||state.tasks.some(t=>t.id===task.id))throw Error('Invalid task link.');
+  if(!Number.isInteger(task.estimatedMinutes)||(task.estimatedMinutes??0)<5||(task.estimatedMinutes??0)>480)throw Error('Task estimates must be between 5 and 480 minutes.');
+  if(goal.due&&task.due&&task.due>goal.due)throw Error('A task deadline cannot be after its goal deadline.');
+  next=upsertItem(next,'task',task,goal.id);
+ }
+ return next;
+}

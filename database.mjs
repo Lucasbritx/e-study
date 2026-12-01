@@ -19,6 +19,7 @@ export function validateState(value){
    if(key==='goals'||key==='tasks'){
     if(!['backlog','progress','done'].includes(item.status)||!['low','normal','high'].includes(item.priority))fail('invalid task status or priority.');
     if(item.due&&!validDate(item.due))fail('invalid due date.');
+    if(key==='tasks'&&item.estimatedMinutes!==undefined&&(!Number.isInteger(item.estimatedMinutes)||item.estimatedMinutes<5||item.estimatedMinutes>480))fail('invalid task effort estimate.');
     if(key==='tasks'&&(typeof item.goal!=='string'||!value.goals.some(g=>g.id===item.goal)))fail('a task must belong to an existing goal.');
    }
    if(key==='sessions'&&(!validDate(item.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)||typeof item.done!=='boolean'||!Number.isFinite(item.duration)||item.duration<=0||(item.task!==undefined&&typeof item.task!=='string')))fail('invalid study session.');
