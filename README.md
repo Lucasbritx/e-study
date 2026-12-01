@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:3000**. Development uses a small polling supervisor (`scripts/dev.mjs`) that explicitly watches `server.mjs`, `database.mjs`, `codex.mjs`, `planning.mjs`, `vite.config.mjs`, and `.env`, restarting Node when they change. Frontend changes use Vite hot reload; SQLite writes and Vite temporary files do not restart Node. The Node server runs Vite in middleware mode, so the UI, hot reload, and `/api/*` endpoints share one origin and port. On the first load after this upgrade, use the same browser profile and origin as before (`localhost:3000`, not `127.0.0.1:3000`) so your old records can be migrated into SQLite.
+Open **http://localhost:3000**. Development uses a small polling supervisor (`scripts/dev.mjs`) that explicitly watches `server.mjs`, `database.mjs`, `availability.mjs`, `codex.mjs`, `planning.mjs`, `vite.config.mjs`, and `.env`, restarting Node when they change. Frontend changes use Vite hot reload; SQLite writes and Vite temporary files do not restart Node. The Node server runs Vite in middleware mode, so the UI, hot reload, and `/api/*` endpoints share one origin and port. On the first load after this upgrade, use the same browser profile and origin as before (`localhost:3000`, not `127.0.0.1:3000`) so your old records can be migrated into SQLite.
 
 ## Production build
 
@@ -118,3 +118,15 @@ Open **Study backlog → Break down a goal with AI**. Describe your goal, curren
 Live Codex generation still needs verification from the normal local terminal: the agent environment blocked CLI file access during its connectivity check. Classified CLI errors now distinguish local permissions, connectivity, and usage limits without returning raw account diagnostics.
 
 See [ROADMAP.md](ROADMAP.md) for the next milestones, including newsletters and relevant YouTube videos from channels you explicitly choose, a relevance inbox, approval before creating tasks, and source-linked reading/watch reviews. These content-import features are planned, not implemented yet.
+
+## Plan from your backlog
+
+Open **Study calendar → Plan from backlog** for the week on screen. Add your available days and time windows, choose a preferred session length, and set your weekly hours. Settings are saved either with **Save availability only** or when you approve a schedule.
+
+**Preview schedule** creates an unsaved, editable proposal. It prioritizes missed reading reviews and standalone sessions, then unfinished tasks using the earlier task/goal deadline, task priority, and work already in progress. Completed goals/tasks are excluded. Existing commitments are preserved and reserved; their time counts toward weekly capacity. Completed and future sessions already linked to a task reduce its remaining effort. Task estimates can be set in the task form. Without an estimate, the planner uses one preferred-length session; estimates are rounded up to five-minute blocks.
+
+The preview shows work that cannot fit, overdue work, existing overlaps, and existing task sessions scheduled after deadlines. You can edit titles, dates, times, and durations, and deselect sessions. Approval rechecks availability, conflicts, deadlines, remaining effort, capacity, and stale/duplicate proposals. Nothing is added merely by generating or closing a preview. There are no sprints.
+
+Missed standalone sessions (including reading reviews) are recovered through linked new sessions; originals remain in history. Replanning accounts for active or completed recoveries, and deleting the original detaches its recovery links safely. Upcoming reviews already on the calendar stay in place. Scheduling works offline through deterministic rules. **Ask AI about this schedule** optionally sends a bounded summary to Codex for advice; that feedback never silently changes the schedule.
+
+Availability is stored in the same SQLite workspace snapshot. Existing records without it receive empty availability rather than assumed study days. All times use this browser's local timezone; windows do not span midnight.

@@ -119,3 +119,31 @@ test('full React study flow persists through the real study API and a SQLite reo
   root=createRoot(document.getElementById('root'));await act(async()=>root.render(React.createElement(StudyProvider,null,React.createElement(App))));await waitForUI(()=>button('Study backlog'));await click(button('Study backlog'));assert.match(document.body.textContent,/Understand TypeScript/);assert.match(document.body.textContent,/Read and recall narrowing/);assert.deepEqual(db.read().state,before);
  }finally{if(root)await unmount(root);realHandler=null;db.close();await rm(directory,{recursive:true,force:true})}
 });
+
+const scheduleGoal={id:'schedule-goal',title:'Plan TypeScript practice',description:'Learn through practice',status:'backlog',priority:'normal',due:'',subject:'ts',resource:'r1'};
+function schedulingSeed(){const seed=createSeed();seed.sessions=[];seed.goals=[scheduleGoal];seed.tasks=[{...scheduleGoal,id:'schedule-task',goal:scheduleGoal.id,title:'Practice narrowing',estimatedMinutes:60}];seed.weeklyGoal=1;seed.availability={sessionMinutes:30,windows:Array.from({length:7},(_,weekday)=>({weekday,start:'09:00',end:'10:00'}))};return seed}
+function labelledField(text){return [...document.querySelectorAll('dialog label.field')].find(label=>label.querySelector('span')?.textContent===text)?.querySelector('input,select,textarea')}
+test('calendar preview requires approval, validates edits and replans only remaining backlog work',async()=>{
+ const root=await mount(schedulingSeed());try{
+  await click(button('Study calendar'));await click(document.querySelector('[aria-label="Next week"]'));await click(button('Plan from backlog'));await submit(document.querySelector('dialog form'));
+  assert.match(document.body.textContent,/Unsaved preview/);assert.equal(workspace.state.sessions.length,0);assert.equal(document.querySelectorAll('dialog input[type="checkbox"]').length,2);
+  await setControlled(labelledField('Session 1 time'),'08:00');await submit(document.querySelector('dialog form'));assert.match(document.querySelector('dialog [role="alert"]').textContent,/outside/);assert.equal(workspace.state.sessions.length,0);
+  await setControlled(labelledField('Session 1 time'),'09:00');await click(document.querySelectorAll('dialog input[type="checkbox"]')[1]);await submit(document.querySelector('dialog form'));
+  assert.equal(workspace.state.sessions.length,1);assert.equal(workspace.state.sessions[0].task,'schedule-task');assert.equal(workspace.state.sessions[0].duration,30);
+  await click(button('Plan from backlog'));await submit(document.querySelector('dialog form'));assert.equal(document.querySelectorAll('dialog input[type="checkbox"]').length,1);assert.equal(labelledField('Session 1 time').value,'09:30');await submit(document.querySelector('dialog form'));assert.equal(workspace.state.sessions.length,2);
+  await click(button('Plan from backlog'));await submit(document.querySelector('dialog form'));assert.equal(document.querySelectorAll('dialog input[type="checkbox"]').length,0);assert.equal(workspace.state.sessions.length,2);
+ }finally{await unmount(root)}
+});
+test('availability can be saved without scheduling and reopening restores its values',async()=>{
+ const seed=schedulingSeed();seed.availability={windows:[],sessionMinutes:30};const root=await mount(seed);try{
+  await click(button('Study calendar'));await click(button('Plan from backlog'));await click(button('＋ Add study window'));await setControlled(document.querySelector('[name="studyHours"]'),'2');await click(button('Save availability only'));
+  assert.equal(workspace.state.weeklyGoal,2);assert.equal(workspace.state.availability.windows.length,1);assert.equal(workspace.state.sessions.length,0);
+  await click(document.querySelector('dialog [aria-label="Close dialog"]'));await click(button('Plan from backlog'));assert.equal(document.querySelector('[name="studyHours"]').value,'2');assert.ok(labelledField('Window 1 start'));
+ }finally{await unmount(root)}
+});
+test('discarding a calendar preview does not persist unsaved settings or sessions',async()=>{
+ const root=await mount(schedulingSeed());try{
+  await click(button('Study calendar'));await click(document.querySelector('[aria-label="Next week"]'));await click(button('Plan from backlog'));await setControlled(document.querySelector('[name="studyHours"]'),'2');await submit(document.querySelector('dialog form'));await click(document.querySelector('dialog [aria-label="Close dialog"]'));
+  assert.equal(workspace.state.weeklyGoal,1);assert.equal(workspace.state.sessions.length,0);
+ }finally{await unmount(root)}
+});

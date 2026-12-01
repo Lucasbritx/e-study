@@ -11,15 +11,17 @@
 - [ ] Verify live Codex generation in the user's normal terminal. The agent environment currently blocks required local CLI file access.
 - [ ] Confirm the full workflow in a real browser with one real learning goal.
 
-## Next: planning from actual backlog
+## Calendar planning from actual backlog (implemented)
 
-- Save available study days, time windows, session lengths, and weekly capacity.
-- Propose sessions using priorities, due dates, pending tasks, effort estimates, and due reviews.
-- Show overloaded deadlines and conflicting sessions before approval.
-- Allow editing and approval before adding anything to the calendar.
-- Replan unfinished work without duplicating tasks or silently moving existing commitments.
+- [x] Save available study days, time windows, session lengths, and weekly capacity.
+- [x] Propose sessions using priorities, due dates, pending tasks, effort estimates, and due reviews.
+- [x] Show overloaded deadlines and conflicting sessions before approval.
+- [x] Allow editing and approval before adding anything to the calendar.
+- [x] Replan unfinished work without duplicating tasks or silently moving existing commitments.
 
-## Newsletters and YouTube from chosen sources
+Scheduling uses explicit capacity and conflict rules, so it works without Codex. Optional AI feedback explains the preview; it does not edit or approve sessions. Missed reviews and standalone sessions can get recovery sessions while their originals stay in history.
+
+## Next: newsletters and YouTube from chosen sources
 
 ### Source selection
 

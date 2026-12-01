@@ -1,3 +1,4 @@
+import {validateAvailability} from './availability.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
@@ -5,9 +6,10 @@ export class StorageError extends Error {constructor(message,status=400){super(m
 export function validateState(value){
  const fail=message=>{throw new StorageError(`Invalid study data: ${message}`)};
  if(!value||typeof value!=='object'||Array.isArray(value))fail('expected an object.');
+ if(value.availability!==undefined){try{validateAvailability(value.availability)}catch(error){fail(error.message)}}
  const collections=['subjects','resources','sessions','goals','tasks','reviews'];
+ for(const key of collections)if(!Array.isArray(value[key]))fail(`${key} must be a list.`);
  for(const key of collections){
-  if(!Array.isArray(value[key]))fail(`${key} must be a list.`);
   const ids=new Set();for(const item of value[key]){
    if(!item||typeof item!=='object'||typeof item.id!=='string'||!item.id||ids.has(item.id))fail(`${key} contains a missing or duplicate ID.`);ids.add(item.id);
    const fields=key==='subjects'?['name','goal','color']:key==='resources'?['title','author','subject','url','color']:key==='sessions'?['title','resource','subject','date','time']:key==='reviews'?['resource','questions','answer','date']:['title','description','due','subject','resource'];
@@ -23,6 +25,10 @@ export function validateState(value){
     if(key==='tasks'&&(typeof item.goal!=='string'||!value.goals.some(g=>g.id===item.goal)))fail('a task must belong to an existing goal.');
    }
    if(key==='sessions'&&(!validDate(item.date)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(item.time)||typeof item.done!=='boolean'||!Number.isFinite(item.duration)||item.duration<=0||(item.task!==undefined&&typeof item.task!=='string')))fail('invalid study session.');
+   if(key==='sessions'){
+    if(item.sourceSession!==undefined&&(typeof item.sourceSession!=='string'||item.sourceSession===item.id||!value.sessions.some(s=>s?.id===item.sourceSession)))fail('invalid rescheduled session link.');
+    if(item.reviewId!==undefined&&(typeof item.reviewId!=='string'||!value.reviews.some(r=>r?.id===item.reviewId)))fail('invalid reading review link.');
+   }
    if(key==='reviews'&&(!Number.isInteger(item.chapter)||item.chapter<1||!['revisit','good','strong'].includes(item.confidence)))fail('invalid reading review.');
   }
  }

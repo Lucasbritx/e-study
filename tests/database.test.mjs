@@ -71,3 +71,16 @@ test('coaching and goal generation share a busy guard',async()=>{
   const second=await call(handler,{url:'/api/goal-plan',method:'POST',body:{goal:'Recall',level:'Beginner',outcome:'Remember what I read',weeklyHours:2}});assert.equal(second.status,429);release();assert.equal((await first).status,200);
  }finally{release();db.close()}
 });
+
+test('SQLite preserves availability and linked recovery sessions across save and reopen',async()=>{
+ const directory=await mkdtemp(join(tmpdir(),'e-study-availability-')),filename=join(directory,'study.sqlite');let db=openStudyDatabase(filename);
+ try{
+  const state=createSeed();delete state.availability;db.initialize(state);
+  state.availability={sessionMinutes:45,windows:[{weekday:2,start:'18:00',end:'20:00'}]};
+  const original={id:'missed-review',title:'Recall a chapter',subject:'ts',resource:'r1',date:'2026-12-01',time:'18:00',duration:15,done:false,reviewId:'review'};
+  state.reviews=[{id:'review',resource:'r1',chapter:1,questions:'Q',answer:'A',confidence:'good',date:'2026-11-30'}];
+  state.sessions=[original,{...original,id:'recovery',date:'2026-12-02',sourceSession:original.id}];
+  db.save(state,1);db.close();db=openStudyDatabase(filename);assert.deepEqual(db.read().state.availability,state.availability);assert.equal(db.read().state.sessions[1].sourceSession,original.id);
+  const invalid={...state,availability:{...state.availability,sessionMinutes:2}};assert.throws(()=>db.save(invalid,2),/Session length/);assert.equal(db.read().revision,2);
+ }finally{db.close();await rm(directory,{recursive:true,force:true})}
+});

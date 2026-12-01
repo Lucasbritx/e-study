@@ -1,3 +1,4 @@
+import {defaultAvailability,validateAvailability} from '../../availability.mjs';
 import type {Goal, LearningItem, Session, StudyState, Task} from '../types';
 export const STORAGE_KEY = 'e-study-v1';
 export const statuses = {backlog:'Backlog', progress:'In progress', done:'Done'} as const;
@@ -10,7 +11,7 @@ export function migrateState(raw:unknown):StudyState {
  const value=raw as Record<string,unknown>;
  for(const name of ['subjects','resources','sessions','reviews'])if(!Array.isArray(value[name]))throw Error('Study data is incomplete.');
  for(const name of ['goals','tasks'])if(value[name]!==undefined&&!Array.isArray(value[name]))throw Error('Study backlog data is invalid.');
- return {...value,goals:value.goals??[],tasks:value.tasks??[],weeklyGoal:typeof value.weeklyGoal==='number'?value.weeklyGoal:5} as unknown as StudyState;
+ return {...value,availability:value.availability===undefined?defaultAvailability():validateAvailability(value.availability),goals:value.goals??[],tasks:value.tasks??[],weeklyGoal:typeof value.weeklyGoal==='number'?value.weeklyGoal:5} as unknown as StudyState;
 }
 export function upsertItem(state:StudyState,kind:'goal'|'task',data:LearningItem,parent=''):StudyState {
  if(!data.title.trim())throw Error('Give this item a title.');
